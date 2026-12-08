@@ -97,7 +97,7 @@ code{word-break:break-all;font-size:.78em;color:var(--gold)}
   <div id="catlist" class="btns"></div></div>
  <div class="box"><h3>&#9881; Spel</h3>
   <div class="inl"><input id="ttl" placeholder="Titel wijzigen" style="width:200px"><button class="g" data-a="title">Opslaan</button></div>
-  <div class="btns"><button class="g" data-a="undo">&#8617; Laatste ongedaan</button><button class="m" data-a="reset">Punten wissen</button><button class="m" data-a="endsession">Sessie beëindigen</button></div></div>
+  <div class="btns"><button class="g" data-a="undo">&#8617; Laatste ongedaan</button><button class="m" data-a="reset">Punten wissen</button><button class="m" data-a="freshsession">&#128260; Nieuwe sessie (van 0 beginnen)</button><button class="m" data-a="endsession">Sessie beëindigen</button></div></div>
 </section>
 </div>
 <nav><button data-tab="rank" class="on">&#127942; Stand</button><button data-tab="teams">&#128737; Teams</button><button data-tab="feed">&#128220; Feed</button><button data-tab="admin" class="admin">&#9881; Admin</button></nav>
@@ -287,6 +287,8 @@ document.addEventListener("click",ev=>{
   else if(a==="undo"){if(S.events.length)act(s=>{s.events.pop()})}
   else if(a==="title"){const t=$("ttl").value.trim();if(t)act(s=>{s.title=t})}
   else if(a==="reset"){if(confirm("Alle punten wissen? Spelers en teams blijven."))act(s=>{s.events=[]})}
+  else if(a==="freshsession"){if(!confirm("Een nieuwe sessie starten? Alles begint van 0 (geen spelers, teams of punten) en je krijgt een nieuwe link/QR. De oude link volgt de nieuwe sessie niet meer."))return;
+    const t=prompt("Naam van de nieuwe sessie",S.title);if(t===null)return;expanded=null;newSession(t.trim()||S.title)}
   else if(a==="endsession"){if(confirm("Sessie beëindigen en het scherm verlaten? Je kan nog 'verder met vorige sessie' kiezen.")){location.hash="";location.reload()}}
 });
 
