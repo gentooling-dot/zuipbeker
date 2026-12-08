@@ -80,6 +80,9 @@ canvas{position:fixed;inset:0;pointer-events:none;z-index:8}
  <div class="box"><h3>&#127863; Acties &amp; punten</h3>
   <div class="inl"><input id="cn" placeholder="Naam (bv. Shot)" style="width:140px"><input id="ce" placeholder="&#127867;" style="width:60px"><input id="cp" type="number" value="1" style="width:75px"><button data-a="addc">Toevoegen</button></div>
   <div id="catlist" class="btns"></div></div>
+ <div class="box"><h3>&#128274; Wachtwoord-login instellen</h3>
+  <p class="sub">Versleutelt jouw token met een wachtwoord en bewaart het versleuteld in de repo (admin.json). Admins loggen daarna in met enkel dat wachtwoord. Kies een lang wachtwoord (minstens 12 tekens): wie het raadt, krijgt schrijftoegang tot de repo.</p>
+  <div class="inl"><input id="npw" type="password" placeholder="Nieuw admin-wachtwoord" autocomplete="new-password"><button data-a="setpw">Instellen</button></div></div>
  <div class="box"><h3>&#9881; Spel</h3>
   <div class="inl"><input id="ttl" placeholder="Titel van het spel" style="width:200px"><button class="g" data-a="title">Opslaan</button></div>
   <div class="btns"><button class="g" data-a="undo">&#8617; Laatste ongedaan</button><button class="m" data-a="reset">Nieuw spel (reset)</button></div></div>
@@ -96,16 +99,21 @@ canvas{position:fixed;inset:0;pointer-events:none;z-index:8}
 </section>
 
 <section id="t-login" class="tab">
- <div class="box"><h3>&#128273; Admin login</h3>
- <p class="sub">Plak een GitHub fine-grained token met <b>Contents: Read and write</b> voor repo gentooling-dot/zuipbeker. Blijft enkel in deze browser. Zonder schrijfrechten op de repo kan niemand punten geven.</p>
- <input class="w" id="tok" type="password" placeholder="github_pat_..."><div class="inl"><button data-a="login">Inloggen</button><button class="g" data-a="logout">Uitloggen</button></div></div>
+ <div class="box"><h3>&#128273; Admin inloggen</h3>
+  <input class="w" id="apw" type="password" placeholder="Admin-wachtwoord" autocomplete="current-password">
+  <div class="inl"><button data-a="pwlogin">Inloggen</button><button class="g" data-a="logout">Uitloggen</button></div>
+  <p class="sub" id="loginmsg"></p>
+  <details style="margin-top:10px"><summary class="sub">Eerste keer? Log in met een GitHub-token</summary>
+   <p class="sub">Plak een GitHub fine-grained token met <b>Contents: Read and write</b> (en eventueel Issues: Read and write) voor repo gentooling-dot/zuipbeker. Daarna kan je onder Admin een wachtwoord instellen, zodat je de token niet meer nodig hebt.</p>
+   <input class="w" id="tok" type="password" placeholder="github_pat_..."><div class="inl"><button data-a="login">Inloggen met token</button></div></details></div>
 </section>
 </div>
 <nav><button data-tab="rank" class="on">&#127942; Stand</button><button data-tab="teams">&#128737; Teams</button><button data-tab="feed">&#128220; Feed</button><button data-tab="admin" class="admin">&#9881; Admin</button><button data-tab="join">&#128075; Aanmelden</button><button data-tab="login">&#128273; Login</button></nav>
 <div id="toast"></div><canvas id="cv"></canvas>
 
 <script>
-const REPO="gentooling-dot/zuipbeker",FILE="scores.json";
+const REPO="gentooling-dot/zuipbeker",FILE="scores.json",AFILE="admin.json";
+const AAPI="https://api.github.com/repos/"+REPO+"/contents/"+AFILE,ARAW="https://raw.githubusercontent.com/"+REPO+"/main/"+AFILE;
 const API="https://api.github.com/repos/"+REPO+"/contents/"+FILE;
 const RAW="https://raw.githubusercontent.com/"+REPO+"/main/"+FILE;
 const DEF_CATS=[{id:"bier",name:"Bier",emoji:"\uD83C\uDF7A",pts:1},{id:"shot",name:"Shot",emoji:"\uD83E\uDD43",pts:2},{id:"ad",name:"Ad fundum",emoji:"\uD83D\uDD25",pts:3},{id:"straf",name:"Straf",emoji:"\uD83D\uDE08",pts:-2}];
@@ -198,6 +206,32 @@ function joinReq(){
   const name=$("jn").value.trim();if(!name){$("joinmsg").textContent="Vul je naam in.";return null}
   let team=$("jt").value,isNew=false;if(team==="__new"){team=$("jtn").value.trim();isNew=true;if(!team){$("joinmsg").textContent="Geef je nieuwe team een naam.";return null}}
   return{v:1,name,team,isNew}}
+const tb=u=>btoa(String.fromCharCode(...u)),fb=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function pwKey(pw,salt,it){const k=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveKey"]);return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:it,hash:"SHA-256"},k,{name:"AES-GCM",length:256},false,["encrypt","decrypt"])}
+async function setPw(pw){
+  if(pw.length<12){say("Wachtwoord moet minstens 12 tekens hebben");return}
+  say("Instellen...");
+  try{
+    const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),it=300000;
+    const ct=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},await pwKey(pw,salt,it),new TextEncoder().encode(tok())));
+    const H={Authorization:"Bearer "+tok(),Accept:"application/vnd.github+json"};
+    let sh;const g=await fetch(AAPI+"?t="+Date.now(),{headers:H});if(g.ok)sh=(await g.json()).sha;
+    const body={message:"admin-wachtwoord ingesteld",content:b64(JSON.stringify({n:it,s:tb(salt),i:tb(iv),c:tb(ct)})),...(sh?{sha:sh}:{})};
+    const r=await fetch(AAPI,{method:"PUT",headers:H,body:JSON.stringify(body)});
+    say(r.ok?"Wachtwoord-login ingesteld \u2713 (kan enkele minuten duren tot het overal werkt)":"Mislukt ("+r.status+")");
+    if(r.ok)$("npw").value="";
+  }catch(e){say("Fout: "+e.message)}
+}
+async function pwLogin(pw){
+  const m=$("loginmsg");m.textContent="Bezig...";
+  try{
+    const r=await fetch(ARAW+"?t="+Date.now(),{cache:"no-store"});
+    if(!r.ok){m.textContent="Wachtwoord-login is nog niet ingesteld.";return}
+    const o=await r.json();
+    const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:fb(o.i)},await pwKey(pw,fb(o.s),o.n),fb(o.c));
+    localStorage.setItem("zb_tok",new TextDecoder().decode(pt));$("apw").value="";m.textContent="";await load();showTab("rank");toast("Ingelogd als admin");
+  }catch(e){m.textContent="Fout wachtwoord."}
+}
 function showTab(t){tab=t;document.querySelectorAll(".tab").forEach(e=>e.classList.toggle("on",e.id==="t-"+t));document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t))}
 function confetti(){
   const c=$("cv"),x=c.getContext("2d");c.width=innerWidth;c.height=innerHeight;
@@ -237,6 +271,8 @@ document.addEventListener("click",ev=>{
     commit(q.name+" goedgekeurd",d=>{let tid="";if(q.team){let t=d.teams.find(x=>x.name===q.team);if(!t){t={id:uid(),name:q.team,emoji:"\uD83D\uDEE1",color:COLORS[d.teams.length%COLORS.length]};d.teams.push(t)}tid=t.id}
       if(!d.players.some(x=>x.name===q.name))d.players.push({id:uid(),name:q.name,tid});d.handled=(d.handled||[]).concat(q.num)}).then(()=>closeIssue(q.num));return}
   if(a==="rejr"){const n=+b.dataset.n;commit("aanvraag geweigerd",d=>{d.handled=(d.handled||[]).concat(n)}).then(()=>closeIssue(n));return}
+  if(a==="pwlogin"){pwLogin($("apw").value);return}
+  if(a==="setpw"){setPw($("npw").value);return}
   if(a==="login"){localStorage.setItem("zb_tok",$("tok").value.trim());$("tok").value="";load().then(()=>showTab("rank"))}
   else if(a==="logout"){localStorage.removeItem("zb_tok");expanded=null;render();showTab("rank")}
   else if(a==="pt"){const c=data.cats.find(x=>x.id===b.dataset.c);commit(P(id).name+" "+c.name+" "+c.pts,addEv({pid:id,cat:c.id,pts:c.pts}))}
