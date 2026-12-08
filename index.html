@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zuipbeker</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#14110f;color:#f3e9d2;margin:0;padding:16px;max-width:640px;margin:auto}
+h1{text-align:center;color:#f5b301}
+.row{display:flex;align-items:center;gap:8px;background:#241e19;border-radius:10px;padding:10px 12px;margin:8px 0}
+.pos{width:28px;font-weight:700;color:#f5b301}.name{flex:1;font-size:1.1em}.pts{font-weight:700;font-size:1.3em;min-width:44px;text-align:right}
+button{background:#f5b301;border:0;border-radius:8px;padding:6px 12px;font-weight:700;cursor:pointer}
+button.m{background:#c0392b;color:#fff}button.g{background:#3a322b;color:#f3e9d2}
+input{background:#241e19;color:#f3e9d2;border:1px solid #4a3f35;border-radius:8px;padding:8px;width:100%;box-sizing:border-box;margin:4px 0}
+.admin{display:none}.adm .admin{display:inline-flex}
+#log{font-size:.85em;color:#b8ab93}#msg{text-align:center;min-height:1.2em;color:#f5b301}
+details{margin-top:20px}
+</style></head><body>
+<h1>&#127866; Zuipbeker</h1>
+<div id="msg"></div>
+<div id="board"></div>
+<div id="add" class="admin" style="gap:8px;margin-top:10px"><input id="newname" placeholder="Nieuwe deelnemer"><button onclick="addPlayer()">Toevoegen</button></div>
+<details><summary>Admin login</summary>
+<p>Plak een GitHub fine-grained token met <b>Contents: Read and write</b> voor deze repo. Het blijft alleen in deze browser. Alleen mensen met schrijfrechten op de repo kunnen scores wijzigen.</p>
+<input id="tok" type="password" placeholder="github_pat_..."><button onclick="saveTok()">Inloggen</button> <button class="g" onclick="logout()">Uitloggen</button></details>
+<details open><summary>Laatste wijzigingen</summary><div id="log"></div></details>
+<script>
+const REPO="gentooling-dot/zuipbeker",FILE="scores.json",API="https://api.github.com/repos/"+REPO+"/contents/"+FILE;
+let data={players:[],log:[]},sha=null;
+const $=id=>document.getElementById(id);
+const tok=()=>localStorage.getItem("zb_tok")||"";
+function say(t){$("msg").textContent=t}
+function b64(s){return btoa(unescape(encodeURIComponent(s)))}
+function unb64(s){return decodeURIComponent(escape(atob(s.replace(/\n/g,""))))}
+async function load(){
+  try{
+    const h={Accept:"application/vnd.github+json"};if(tok())h.Authorization="Bearer "+tok();
+    const r=await fetch(API+"?t="+Date.now(),{headers:h});
+    if(!r.ok)throw new Error(r.status);
+    const j=await r.json();sha=j.sha;data=JSON.parse(unb64(j.content));
+  }catch(e){say("Scores laden mislukt ("+e.message+")")}
+  render();
+}
+function render(){
+  document.body.classList.toggle("adm",!!tok());
+  const ps=[...data.players].sort((a,b)=>b.score-a.score);
+  $("board").innerHTML=ps.map((p,i)=>`<div class="row"><span class="pos">${i+1}</span><span class="name">${esc(p.name)}</span>
+  <button class="admin m" onclick="chg('${esc(p.name)}',-1)">-1</button><span class="pts">${p.score}</span><button class="admin" onclick="chg('${esc(p.name)}',1)">+1</button></div>`).join("")||"<p style='text-align:center'>Nog geen deelnemers.</p>";
+  $("log").innerHTML=(data.log||[]).slice(-15).reverse().map(l=>esc(l)).join("<br>");
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+async function save(entry){
+  say("Opslaan...");
+  data.log=(data.log||[]).concat(new Date().toLocaleString("nl-BE")+" - "+entry).slice(-100);
+  const body={message:entry,content:b64(JSON.stringify(data,null,1)),sha};
+  const r=await fetch(API,{method:"PUT",headers:{Authorization:"Bearer "+tok(),Accept:"application/vnd.github+json"},body:JSON.stringify(body)});
+  if(!r.ok){say(r.status==401||r.status==403||r.status==404?"Geen schrijfrechten (token fout?)":"Opslaan mislukt ("+r.status+")");await load();return}
+  sha=(await r.json()).content.sha;say("Opgeslagen");render();
+}
+function chg(n,d){const p=data.players.find(x=>x.name===n);if(!p)return;p.score+=d;save(n+" "+(d>0?"+":"")+d)}
+function addPlayer(){const n=$("newname").value.trim();if(!n||data.players.some(p=>p.name===n))return;data.players.push({name:n,score:0});$("newname").value="";save(n+" toegevoegd")}
+function saveTok(){localStorage.setItem("zb_tok",$("tok").value.trim());$("tok").value="";load()}
+function logout(){localStorage.removeItem("zb_tok");render()}
+load();setInterval(()=>{if(!tok())load()},30000);
+</script></body></html>
