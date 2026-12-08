@@ -209,7 +209,7 @@ function listen(){
 async function startViewer(pb){
   mode="viewer";pubB=pb;topic=await topicOf(ub64u(pb));localStorage.setItem("zb_view",pb);
   document.body.classList.add("live");showTab("rank");setStatus(false,"verbinden...");
-  await poll();listen();setInterval(poll,30000);
+  await poll();listen();setInterval(poll,90000);
 }
 /* ---------- admin: bewaren & publiceren ---------- */
 const save=()=>localStorage.setItem("zb_admin",JSON.stringify(S));
