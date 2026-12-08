@@ -48,7 +48,7 @@ input.w{width:100%}
 .feed .t{color:var(--mut);min-width:44px}.feed .p{margin-left:auto;font-weight:700;color:var(--gold)}.feed .p.neg{color:#e57373}
 .tcard .pts{text-align:center;display:block;font-size:2em}
 .members{font-size:.8em;color:var(--mut);margin-top:4px}
-.sel{outline:2px solid var(--gold)}
+.sel{outline:2px solid var(--gold)}.row.me{outline:2px solid var(--gold)}
 #toast{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:var(--gold);color:#222;font-weight:700;padding:8px 16px;border-radius:20px;opacity:0;transition:opacity .3s;z-index:9;pointer-events:none}
 #toast.on{opacity:1}
 canvas{position:fixed;inset:0;pointer-events:none;z-index:8}
@@ -71,6 +71,7 @@ canvas{position:fixed;inset:0;pointer-events:none;z-index:8}
 <section id="t-feed" class="tab"><div class="feed" id="feed"></div></section>
 
 <section id="t-admin" class="tab admin">
+ <div class="box" id="reqbox"><h3>&#128236; Aanmeldingen</h3><div id="reqs" class="sub">Geen openstaande aanvragen.</div></div>
  <div class="box"><h3>&#128101; Deelnemer toevoegen</h3>
   <div class="inl"><input id="newname" placeholder="Naam"><select id="newteam"></select><button data-a="addp">Toevoegen</button></div></div>
  <div class="box"><h3>&#128737; Team toevoegen</h3>
@@ -84,13 +85,23 @@ canvas{position:fixed;inset:0;pointer-events:none;z-index:8}
   <div class="btns"><button class="g" data-a="undo">&#8617; Laatste ongedaan</button><button class="m" data-a="reset">Nieuw spel (reset)</button></div></div>
 </section>
 
+<section id="t-join" class="tab">
+ <div class="box"><h3>&#128075; Aanmelden voor de zuipbeker</h3>
+  <p class="sub">Vul je naam in en kies een team (of maak een nieuw team). Je aanvraag gaat naar de admins; zodra een admin ze goedkeurt, sta je in de stand. Je hebt daarvoor een gratis GitHub-account nodig, of je kopieert de aanvraag en stuurt ze door naar een admin.</p>
+  <input class="w" id="jn" placeholder="Jouw naam" maxlength="30">
+  <select class="w" id="jt"></select>
+  <input class="w" id="jtn" placeholder="Naam van je nieuwe team" maxlength="30" style="display:none">
+  <div class="inl"><button data-a="join">Aanvraag sturen via GitHub</button><button class="g" data-a="joincopy">Kopieer aanvraag</button></div>
+  <p class="sub" id="joinmsg"></p></div>
+</section>
+
 <section id="t-login" class="tab">
  <div class="box"><h3>&#128273; Admin login</h3>
  <p class="sub">Plak een GitHub fine-grained token met <b>Contents: Read and write</b> voor repo gentooling-dot/zuipbeker. Blijft enkel in deze browser. Zonder schrijfrechten op de repo kan niemand punten geven.</p>
  <input class="w" id="tok" type="password" placeholder="github_pat_..."><div class="inl"><button data-a="login">Inloggen</button><button class="g" data-a="logout">Uitloggen</button></div></div>
 </section>
 </div>
-<nav><button data-tab="rank" class="on">&#127942; Stand</button><button data-tab="teams">&#128737; Teams</button><button data-tab="feed">&#128220; Feed</button><button data-tab="admin" class="admin">&#9881; Admin</button><button data-tab="login">&#128273; Login</button></nav>
+<nav><button data-tab="rank" class="on">&#127942; Stand</button><button data-tab="teams">&#128737; Teams</button><button data-tab="feed">&#128220; Feed</button><button data-tab="admin" class="admin">&#9881; Admin</button><button data-tab="join">&#128075; Aanmelden</button><button data-tab="login">&#128273; Login</button></nav>
 <div id="toast"></div><canvas id="cv"></canvas>
 
 <script>
@@ -99,7 +110,7 @@ const API="https://api.github.com/repos/"+REPO+"/contents/"+FILE;
 const RAW="https://raw.githubusercontent.com/"+REPO+"/main/"+FILE;
 const DEF_CATS=[{id:"bier",name:"Bier",emoji:"\uD83C\uDF7A",pts:1},{id:"shot",name:"Shot",emoji:"\uD83E\uDD43",pts:2},{id:"ad",name:"Ad fundum",emoji:"\uD83D\uDD25",pts:3},{id:"straf",name:"Straf",emoji:"\uD83D\uDE08",pts:-2}];
 const COLORS=["#e67e22","#3498db","#2ecc71","#e74c3c","#9b59b6","#1abc9c","#f1c40f","#e84393"];
-let data={title:"Zuipbeker",teams:[],players:[],events:[],cats:DEF_CATS},sha=null,prev={},prevLead=null,busy=false,expanded=null,tab="rank",first=true;
+let reqs=[];let data={title:"Zuipbeker",handled:[],teams:[],players:[],events:[],cats:DEF_CATS},sha=null,prev={},prevLead=null,busy=false,expanded=null,tab="rank",first=true;
 const $=id=>document.getElementById(id);
 const tok=()=>localStorage.getItem("zb_tok")||"";
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -109,7 +120,7 @@ const b64=s=>btoa(unescape(encodeURIComponent(s)));
 const unb64=s=>decodeURIComponent(escape(atob(s.replace(/\n/g,""))));
 function toast(t){const e=$("toast");e.textContent=t;e.classList.add("on");setTimeout(()=>e.classList.remove("on"),2200)}
 function norm(j){
-  j=j||{};const o={title:j.title||"Zuipbeker",teams:j.teams||[],players:(j.players||[]).map(p=>({...p})),events:j.events||[],cats:(j.cats&&j.cats.length)?j.cats:DEF_CATS};
+  j=j||{};const o={title:j.title||"Zuipbeker",teams:j.teams||[],players:(j.players||[]).map(p=>({...p})),events:j.events||[],handled:j.handled||[],cats:(j.cats&&j.cats.length)?j.cats:DEF_CATS};
   o.players.forEach(p=>{if(p.team&&!p.tid){let t=o.teams.find(x=>x.name===p.team);if(!t){t={id:uid(),name:p.team,color:COLORS[o.teams.length%COLORS.length],emoji:"\uD83D\uDEE1"};o.teams.push(t)}p.tid=t.id}});
   return o}
 async function load(){
@@ -118,7 +129,7 @@ async function load(){
     if(tok()){const r=await fetch(API+"?t="+Date.now(),{headers:{Accept:"application/vnd.github+json",Authorization:"Bearer "+tok()}});
       if(!r.ok)throw new Error(r.status);const o=await r.json();sha=o.sha;j=JSON.parse(unb64(o.content))}
     else{const r=await fetch(RAW+"?t="+Date.now(),{cache:"no-store"});if(!r.ok)throw new Error(r.status);j=await r.json()}
-    data=norm(j);$("dot").className="dot";$("status").textContent="live \u2022 "+new Date().toLocaleTimeString("nl-BE",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+    data=norm(j);if(tok())loadReqs();$("dot").className="dot";$("status").textContent="live \u2022 "+new Date().toLocaleTimeString("nl-BE",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
   }catch(e){$("dot").className="dot off";$("status").textContent="offline ("+e.message+")"}
   render();
 }
@@ -146,7 +157,7 @@ function render(){
     const ad=expanded===p.id?`<div class="admin" data-stop="1"><div class="btns">${catBtns("pt",p.id)}</div>
       <div class="inl" style="margin-top:8px"><input type="number" id="cu" placeholder="punten" style="width:90px"><input id="cun" placeholder="reden" style="width:130px"><button data-a="custom" data-id="${p.id}">Geef</button></div>
       <div class="inl" style="margin-top:4px"><select data-a="setteam" data-id="${p.id}">${opts}</select><button class="g s" data-a="rename" data-id="${p.id}">Naam wijzigen</button><button class="m s" data-a="delp" data-id="${p.id}">Verwijder</button></div></div>`:"";
-    return `<div class="row ${!first&&prev[p.id]!==undefined&&prev[p.id]!==s[p.id]?'up':''}" style="--c:${pcolor(p)}" data-open="${p.id}"><div class="bar" style="width:${Math.max(0,s[p.id])/max*100}%"></div>
+    return `<div class="row ${p.name===localStorage.getItem("zb_me")?"me":""} ${!first&&prev[p.id]!==undefined&&prev[p.id]!==s[p.id]?'up':''}" style="--c:${pcolor(p)}" data-open="${p.id}"><div class="bar" style="width:${Math.max(0,s[p.id])/max*100}%"></div>
       <div class="line"><span class="pos">${med[i]&&s[p.id]>0?med[i]:i+1}</span><span class="av">${esc(p.name.slice(0,1).toUpperCase())}</span>
       <span class="name">${esc(p.name)}${t?` <span class="tag">${esc(t.emoji)} ${esc(t.name)}</span>`:""}</span><span class="pts">${s[p.id]}</span></div>
       ${chips?`<div class="chips">${chips}</div>`:""}${ad}</div>`}).join("")||"<p class='sub' style='text-align:center;margin-top:30px'>Nog geen deelnemers. Admins voegen ze toe onder Admin.</p>";
@@ -166,11 +177,27 @@ function render(){
     const tm=new Date(e.t).toLocaleTimeString("nl-BE",{hour:"2-digit",minute:"2-digit"});
     const who=p?esc(p.name):t?esc(t.emoji+" "+t.name):"?";
     return `<div><span class="t">${tm}</span><span>${k?esc(k.emoji):"\u2B50"} <b>${who}</b> ${esc(e.note||(k?k.name:""))}</span><span class="p ${e.pts<0?'neg':''}">${e.pts>0?'+':''}${e.pts}</span><button class="admin m s" data-a="dele" data-id="${e.id}">x</button></div>`}).join("")||"<p class='sub'>Nog geen acties.</p>";
+  const jv=$("jt").value;
+  $("jt").innerHTML=`<option value="">Nog geen team / kies later</option>`+data.teams.map(t=>`<option value="${esc(t.name)}">${esc(t.emoji)} ${esc(t.name)}</option>`).join("")+`<option value="__new">\u2795 Nieuw team maken...</option>`;
+  if([...$("jt").options].some(o=>o.value===jv))$("jt").value=jv;$("jtn").style.display=$("jt").value==="__new"?"":"none";
+  renderReqs();
   // effects
   const lead=top[0]?top[0].id:null;
   if(!first&&lead&&prevLead&&lead!==prevLead){toast("\uD83D\uDC51 "+top[0].name+" pakt de leiding!");confetti()}
   prevLead=lead;prev=s;first=false;
 }
+function reqFromIssue(i){try{const m=/```json\s*([\s\S]*?)```/.exec(i.body||"");const o=JSON.parse(m[1]);if(!o||!o.name)return null;return{num:i.number,url:i.html_url,name:String(o.name).slice(0,30),team:String(o.team||"").slice(0,30),isNew:!!o.isNew,by:i.user&&i.user.login}}catch(e){return null}}
+async function loadReqs(){
+  try{const r=await fetch("https://api.github.com/repos/"+REPO+"/issues?state=open&per_page=50",{headers:{Accept:"application/vnd.github+json",Authorization:"Bearer "+tok()}});
+    if(!r.ok)return;const l=await r.json();reqs=l.filter(i=>!i.pull_request&&(i.title||"").startsWith("[Aanmelding]")).map(reqFromIssue).filter(Boolean)}catch(e){}
+  renderReqs()}
+function renderReqs(){
+  const open=reqs.filter(q=>!data.handled.includes(q.num));
+  $("reqs").innerHTML=open.map(q=>`<div class="inl" style="margin:6px 0;justify-content:space-between"><span><b>${esc(q.name)}</b> \u2192 ${q.team?esc(q.team)+(q.isNew&&!data.teams.some(t=>t.name===q.team)?" (nieuw team)":""):"geen team"} <span class="tag">@${esc(q.by||"?")}</span></span><span><button class="s" data-a="appr" data-n="${q.num}">\u2713 Goedkeuren</button> <button class="m s" data-a="rejr" data-n="${q.num}">\u2715</button></span></div>`).join("")||"Geen openstaande aanvragen. (Nieuwe aanvragen verschijnen hier automatisch.)"}
+function joinReq(){
+  const name=$("jn").value.trim();if(!name){$("joinmsg").textContent="Vul je naam in.";return null}
+  let team=$("jt").value,isNew=false;if(team==="__new"){team=$("jtn").value.trim();isNew=true;if(!team){$("joinmsg").textContent="Geef je nieuwe team een naam.";return null}}
+  return{v:1,name,team,isNew}}
 function showTab(t){tab=t;document.querySelectorAll(".tab").forEach(e=>e.classList.toggle("on",e.id==="t-"+t));document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t))}
 function confetti(){
   const c=$("cv"),x=c.getContext("2d");c.width=innerWidth;c.height=innerHeight;
@@ -195,11 +222,21 @@ document.addEventListener("change",ev=>{
   if(a==="setteam")commit(P(id).name+" team",d=>{d.players.find(x=>x.id===id).tid=b.value})
   else if(a==="tcolor")commit("teamkleur",d=>{d.teams.find(x=>x.id===id).color=b.value})
 });
+$("jt").addEventListener("change",()=>{$("jtn").style.display=$("jt").value==="__new"?"":"none"});
+async function closeIssue(n){try{await fetch("https://api.github.com/repos/"+REPO+"/issues/"+n,{method:"PATCH",headers:{Authorization:"Bearer "+tok(),Accept:"application/vnd.github+json"},body:JSON.stringify({state:"closed"})})}catch(e){}}
 document.addEventListener("click",ev=>{
   const nv=ev.target.closest("nav [data-tab]");if(nv){showTab(nv.dataset.tab);return}
   const b=ev.target.closest("button[data-a]");
   if(!b){const r=ev.target.closest("[data-open]");if(r&&tok()&&!ev.target.closest("input,select,button,[data-stop]")){expanded=expanded===r.dataset.open?null:r.dataset.open;render()}return}
   const a=b.dataset.a,id=b.dataset.id;
+  if(a==="join"||a==="joincopy"){const q=joinReq();if(!q)return;localStorage.setItem("zb_me",q.name);
+    const body="Aanmelding voor de zuipbeker. Niets aanpassen: klik gewoon op 'Submit new issue'.\n\n```json\n"+JSON.stringify(q)+"\n```\n";
+    if(a==="join"){window.open("https://github.com/"+REPO+"/issues/new?title="+encodeURIComponent("[Aanmelding] "+q.name)+"&body="+encodeURIComponent(body),"_blank");$("joinmsg").textContent="GitHub is geopend: klik daar op 'Submit new issue'. Een admin keurt je daarna goed."}
+    else{navigator.clipboard.writeText(JSON.stringify(q)).then(()=>{$("joinmsg").textContent="Gekopieerd. Stuur dit naar een admin."},()=>{$("joinmsg").textContent=JSON.stringify(q)})}return}
+  if(a==="appr"){const q=reqs.find(x=>x.num==+b.dataset.n);if(!q)return;
+    commit(q.name+" goedgekeurd",d=>{let tid="";if(q.team){let t=d.teams.find(x=>x.name===q.team);if(!t){t={id:uid(),name:q.team,emoji:"\uD83D\uDEE1",color:COLORS[d.teams.length%COLORS.length]};d.teams.push(t)}tid=t.id}
+      if(!d.players.some(x=>x.name===q.name))d.players.push({id:uid(),name:q.name,tid});d.handled=(d.handled||[]).concat(q.num)}).then(()=>closeIssue(q.num));return}
+  if(a==="rejr"){const n=+b.dataset.n;commit("aanvraag geweigerd",d=>{d.handled=(d.handled||[]).concat(n)}).then(()=>closeIssue(n));return}
   if(a==="login"){localStorage.setItem("zb_tok",$("tok").value.trim());$("tok").value="";load().then(()=>showTab("rank"))}
   else if(a==="logout"){localStorage.removeItem("zb_tok");expanded=null;render();showTab("rank")}
   else if(a==="pt"){const c=data.cats.find(x=>x.id===b.dataset.c);commit(P(id).name+" "+c.name+" "+c.pts,addEv({pid:id,cat:c.id,pts:c.pts}))}
@@ -219,5 +256,6 @@ document.addEventListener("click",ev=>{
   else if(a==="title"){const t=$("ttl").value.trim();if(t)commit("titel",d=>{d.title=t})}
   else if(a==="reset"){if(confirm("Alle punten wissen en nieuw spel starten? Spelers en teams blijven; de oude stand blijft in de git-historie."))commit("nieuw spel",d=>{d.events=[]})}
 });
+if(!tok()&&!localStorage.getItem("zb_me"))showTab("join");
 load();setInterval(()=>{if(!busy&&!document.activeElement.matches("input,select"))load()},15000);
 </script></body></html>
