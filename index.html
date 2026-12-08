@@ -84,6 +84,7 @@ code{word-break:break-all;font-size:.78em;color:var(--gold)}
 </section>
 
 <div class="top"><span><span id="dot" class="dot"></span><span id="status">...</span></span><span class="tools"><button class="g s" data-a="snd" id="sndb">&#128277;</button><button class="g s" data-a="tv">&#128250; TV</button><span id="who"></span></span></div>
+<div class="sub" style="text-align:center">Sessiecode: <b id="scode" style="color:var(--gold);letter-spacing:2px"></b></div>
 <div id="ticker" class="ticker"></div>
 <div id="msg"></div>
 
@@ -165,7 +166,7 @@ function catBtns(attr,id){return V.cats.map(c=>`<button class="${c.pts<0?'m':''}
 function render(){
   if(!V)return;
   document.body.classList.toggle("adm",adm());document.body.classList.add("live");
-  $("title").textContent=V.title;document.title=V.title;$("who").textContent=adm()?"\uD83D\uDC51 admin":"\uD83D\uDC40 kijker";
+  $("title").textContent=V.title;$("scode").textContent=topic.slice(3,7).toUpperCase();document.title=V.title;$("who").textContent=adm()?"\uD83D\uDC51 admin":"\uD83D\uDC40 kijker";
   const ps=[...V.players].sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name));
   const max=Math.max(1,...ps.map(p=>p.score));
   $("stats").innerHTML=`<div class="stat"><b>${V.players.length}</b><span>spelers</span></div><div class="stat"><b>${V.teams.length}</b><span>teams</span></div><div class="stat"><b>${V.drinks}</b><span>drankjes</span></div><div class="stat"><b>${V.pts}</b><span>punten</span></div>`;
@@ -262,7 +263,7 @@ async function startViewer(pb){
 /* ---------- admin: bewaren & publiceren ---------- */
 const save=()=>localStorage.setItem("zb_admin",JSON.stringify(S));
 let first0=false;
-function showQr(){$("qrbig").src="https://api.qrserver.com/v1/create-qr-code/?size=600x600&margin=0&data="+encodeURIComponent($("link").textContent);$("qrt").textContent=V.title;$("qrov").classList.add("on")}
+function showQr(){$("qrbig").src="https://api.qrserver.com/v1/create-qr-code/?size=600x600&margin=0&data="+encodeURIComponent($("link").textContent);$("qrt").textContent=V.title+" \u2022 code "+topic.slice(3,7).toUpperCase();$("qrov").classList.add("on")}
 async function startAdmin(){
   mode="admin";pubB=S.pub;topic=await topicOf(ub64u(S.pub));
   privKey=await crypto.subtle.importKey("jwk",S.priv,ECDSA,false,["sign"]);
