@@ -54,6 +54,8 @@ canvas{position:fixed;inset:0;pointer-events:none;z-index:8}
 #land{text-align:center;margin-top:30px}
 #land .box{text-align:left}
 #qr{background:#fff;padding:6px;border-radius:8px;margin-top:6px}
+#qrov{position:fixed;inset:0;background:#000d;z-index:20;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:16px}
+#qrov.on{display:flex}#qrov img{background:#fff;padding:14px;border-radius:14px;width:min(80vw,70vh);height:auto}
 code{word-break:break-all;font-size:.78em;color:var(--gold)}
 </style></head><body>
 <div class="wrap">
@@ -82,7 +84,7 @@ code{word-break:break-all;font-size:.78em;color:var(--gold)}
  <div class="box"><h3>&#128279; Sessie delen</h3>
   <p class="sub">Spelers openen deze link of scannen de QR-code en volgen live.</p>
   <code id="link"></code>
-  <div class="inl" style="margin-top:6px"><button data-a="copylink">Link kopi&euml;ren</button><button class="g" data-a="republish">Opnieuw publiceren</button></div>
+  <div class="inl" style="margin-top:6px"><button data-a="showqr">&#128241; QR groot tonen</button><button data-a="copylink">Link kopi&euml;ren</button><button class="g" data-a="sharelink">Delen...</button><button class="g" data-a="republish">Opnieuw publiceren</button></div>
   <img id="qr" width="170" height="170" alt="QR" style="display:none">
   <p class="sub" id="pubstat"></p></div>
  <div class="box"><h3>&#128737; Team toevoegen</h3>
@@ -99,6 +101,7 @@ code{word-break:break-all;font-size:.78em;color:var(--gold)}
 </section>
 </div>
 <nav><button data-tab="rank" class="on">&#127942; Stand</button><button data-tab="teams">&#128737; Teams</button><button data-tab="feed">&#128220; Feed</button><button data-tab="admin" class="admin">&#9881; Admin</button></nav>
+<div id="qrov" data-a="qrclose"><h2 id="qrt" style="color:var(--gold);margin:0"></h2><img id="qrbig" alt="QR"><div class="sub">Scan met je gsm-camera om live mee te kijken. Tik om te sluiten.</div></div>
 <div id="toast"></div><canvas id="cv"></canvas>
 
 <script>
@@ -213,18 +216,20 @@ async function startViewer(pb){
 }
 /* ---------- admin: bewaren & publiceren ---------- */
 const save=()=>localStorage.setItem("zb_admin",JSON.stringify(S));
+let first0=false;
+function showQr(){$("qrbig").src="https://api.qrserver.com/v1/create-qr-code/?size=600x600&margin=0&data="+encodeURIComponent($("link").textContent);$("qrt").textContent=V.title;$("qrov").classList.add("on")}
 async function startAdmin(){
   mode="admin";pubB=S.pub;topic=await topicOf(ub64u(S.pub));
   privKey=await crypto.subtle.importKey("jwk",S.priv,ECDSA,false,["sign"]);
   V=derive(S);document.body.classList.add("live");showTab("rank");
   const link=location.origin+location.pathname+"#v="+S.pub;
   $("link").textContent=link;$("qr").src="https://api.qrserver.com/v1/create-qr-code/?size=170x170&data="+encodeURIComponent(link);$("qr").style.display="";
-  render();publishNow();setInterval(()=>{if(Date.now()-lastPub>20*60000)publishNow()},60000);
+  render();publishNow();if(first0)showQr();setInterval(()=>{if(Date.now()-lastPub>20*60000)publishNow()},60000);
 }
 async function newSession(title){
   const kp=await crypto.subtle.generateKey(ECDSA,true,["sign","verify"]);
   const pub=new Uint8Array(await crypto.subtle.exportKey("raw",kp.publicKey));
-  S={title:title||"Zuipbeker",seq:0,pub:b64u(pub),priv:await crypto.subtle.exportKey("jwk",kp.privateKey),teams:[],players:[],events:[],cats:DEF_CATS};
+  first0=true;S={title:title||"Zuipbeker",seq:0,pub:b64u(pub),priv:await crypto.subtle.exportKey("jwk",kp.privateKey),teams:[],players:[],events:[],cats:DEF_CATS};
   save();first=true;await startAdmin();
 }
 async function buildMsg(v){
@@ -255,13 +260,16 @@ document.addEventListener("change",ev=>{
 });
 document.addEventListener("click",ev=>{
   const nv=ev.target.closest("nav [data-tab]");if(nv){showTab(nv.dataset.tab);return}
-  const b=ev.target.closest("button[data-a]");
+  const b=ev.target.closest("button[data-a],#qrov");
   if(!b){const r=ev.target.closest("[data-open]");if(r&&adm()&&!ev.target.closest("input,select,button,[data-stop]")){expanded=expanded===r.dataset.open?null:r.dataset.open;render()}return}
   const a=b.dataset.a,id=b.dataset.id;
   if(a==="newsession"){newSession($("stitle").value.trim());return}
   if(a==="resume"){S=JSON.parse(localStorage.getItem("zb_admin"));first=true;startAdmin();return}
+  if(a==="qrclose"){$("qrov").classList.remove("on");return}
   if(!adm())return;
-  if(a==="copylink"){navigator.clipboard.writeText($("link").textContent).then(()=>toast("Link gekopieerd"),()=>toast("Kopieer de link met de hand"))}
+  if(a==="showqr")showQr();
+  else if(a==="sharelink"){const l=$("link").textContent;if(navigator.share)navigator.share({title:V.title,text:"Volg de zuipbeker live:",url:l}).catch(()=>{});else navigator.clipboard.writeText(l).then(()=>toast("Link gekopieerd"))}
+  else if(a==="copylink"){navigator.clipboard.writeText($("link").textContent).then(()=>toast("Link gekopieerd"),()=>toast("Kopieer de link met de hand"))}
   else if(a==="republish")publishNow();
   else if(a==="pt"){const c=S.cats.find(x=>x.id===b.dataset.c);act(addEv({pid:id,cat:c.id,pts:c.pts}))}
   else if(a==="tpt"){const c=S.cats.find(x=>x.id===b.dataset.c);act(addEv({tid:id,cat:c.id,pts:c.pts}))}
