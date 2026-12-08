@@ -1,4 +1,31 @@
 {
+ "title": "Zuipbeker",
  "players": [],
- "log": []
+ "events": [],
+ "cats": [
+  {
+   "id": "bier",
+   "name": "Bier",
+   "emoji": "🍺",
+   "pts": 1
+  },
+  {
+   "id": "shot",
+   "name": "Shot",
+   "emoji": "🥃",
+   "pts": 2
+  },
+  {
+   "id": "ad",
+   "name": "Ad fundum",
+   "emoji": "🔥",
+   "pts": 3
+  },
+  {
+   "id": "straf",
+   "name": "Straf",
+   "emoji": "😈",
+   "pts": -2
+  }
+ ]
 }

@@ -2,61 +2,140 @@
 <html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Zuipbeker</title>
 <style>
-body{font-family:system-ui,sans-serif;background:#14110f;color:#f3e9d2;margin:0;padding:16px;max-width:640px;margin:auto}
-h1{text-align:center;color:#f5b301}
-.row{display:flex;align-items:center;gap:8px;background:#241e19;border-radius:10px;padding:10px 12px;margin:8px 0}
-.pos{width:28px;font-weight:700;color:#f5b301}.name{flex:1;font-size:1.1em}.pts{font-weight:700;font-size:1.3em;min-width:44px;text-align:right}
-button{background:#f5b301;border:0;border-radius:8px;padding:6px 12px;font-weight:700;cursor:pointer}
-button.m{background:#c0392b;color:#fff}button.g{background:#3a322b;color:#f3e9d2}
-input{background:#241e19;color:#f3e9d2;border:1px solid #4a3f35;border-radius:8px;padding:8px;width:100%;box-sizing:border-box;margin:4px 0}
-.admin{display:none}.adm .admin{display:inline-flex}
-#log{font-size:.85em;color:#b8ab93}#msg{text-align:center;min-height:1.2em;color:#f5b301}
-details{margin-top:20px}
+:root{--bg:#14110f;--card:#241e19;--card2:#2e2620;--gold:#f5b301;--txt:#f3e9d2;--mut:#b8ab93;--red:#c0392b;--grn:#2e9e5b}
+*{box-sizing:border-box}
+body{font-family:system-ui,sans-serif;background:var(--bg);color:var(--txt);margin:0;padding:14px;max-width:720px;margin:auto}
+h1{text-align:center;color:var(--gold);margin:6px 0}
+h2{color:var(--gold);font-size:1.05em;margin:22px 0 8px;border-bottom:1px solid #3a322b;padding-bottom:4px}
+.top{display:flex;justify-content:space-between;align-items:center;font-size:.8em;color:var(--mut)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--grn);margin-right:5px;animation:p 1.5s infinite}
+.dot.off{background:var(--red);animation:none}@keyframes p{50%{opacity:.3}}
+.row{background:var(--card);border-radius:12px;padding:10px 12px;margin:8px 0;position:relative;overflow:hidden}
+.row .bar{position:absolute;left:0;top:0;bottom:0;background:#f5b30122;z-index:0;transition:width .6s}
+.row>*{position:relative;z-index:1}
+.line{display:flex;align-items:center;gap:10px}
+.pos{width:30px;font-size:1.3em;text-align:center}
+.name{flex:1;font-size:1.1em;font-weight:600}.team{font-size:.75em;color:var(--mut);font-weight:400}
+.pts{font-weight:800;font-size:1.5em;color:var(--gold);min-width:50px;text-align:right}
+.flash{animation:f 1.2s}@keyframes f{0%{background:#f5b30166}100%{background:var(--card)}}
+.sub{font-size:.78em;color:var(--mut);margin-top:4px}
+.admin{display:none}.adm .admin{display:block}.adm span.admin,.adm button.admin{display:inline-block}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+button{background:var(--gold);color:#222;border:0;border-radius:8px;padding:7px 11px;font-weight:700;cursor:pointer;font-size:.9em}
+button.m{background:var(--red);color:#fff}button.g{background:#3a322b;color:var(--txt)}
+button:disabled{opacity:.5}
+input,select{background:var(--card);color:var(--txt);border:1px solid #4a3f35;border-radius:8px;padding:8px;margin:3px 0;font-size:.95em}
+input.w{width:100%}
+.feed div{padding:5px 0;border-bottom:1px solid #2b241f;font-size:.88em;display:flex;gap:8px}
+.feed .t{color:var(--mut);min-width:48px}.feed .p{margin-left:auto;font-weight:700;color:var(--gold)}.feed .p.neg{color:#e57373}
+.feed button{padding:1px 7px;font-size:.75em}
+#msg{text-align:center;min-height:1.3em;color:var(--gold);font-size:.9em}
+.teams{display:flex;gap:8px;flex-wrap:wrap}.teams .row{flex:1;min-width:140px;text-align:center}
+details{margin-top:14px}summary{cursor:pointer;color:var(--mut)}
+.inl{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 </style></head><body>
-<h1>&#127866; Zuipbeker</h1>
+<h1>&#127866; <span id="title">Zuipbeker</span></h1>
+<div class="top"><span><span id="dot" class="dot"></span><span id="status">live</span></span><span id="who"></span></div>
 <div id="msg"></div>
-<div id="board"></div>
-<div id="add" class="admin" style="gap:8px;margin-top:10px"><input id="newname" placeholder="Nieuwe deelnemer"><button onclick="addPlayer()">Toevoegen</button></div>
+
+<h2>Klassement</h2><div id="board"></div>
+<div id="teamsec"><h2>Teams</h2><div id="teams" class="teams"></div></div>
+<h2>Live feed</h2><div id="feed" class="feed"></div>
+
+<div class="admin" id="adminpanel">
+<h2>Admin</h2>
+<div class="inl"><input id="newname" placeholder="Nieuwe deelnemer"><input id="newteam" placeholder="Team (optioneel)" list="tl"><datalist id="tl"></datalist><button data-a="addp">Toevoegen</button></div>
+<div class="sub" style="margin-top:10px">Acties (punten per knop)</div>
+<div class="inl"><input id="cn" placeholder="Naam (bv. Shot)" style="width:130px"><input id="ce" placeholder="&#127867;" style="width:60px"><input id="cp" type="number" value="1" style="width:70px"><button data-a="addc">Actie toevoegen</button></div>
+<div id="catlist" class="btns"></div>
+<div class="inl" style="margin-top:12px"><button class="g" data-a="undo">&#8617; Laatste ongedaan</button><button class="m" data-a="reset">Nieuw spel (reset)</button><input id="ttl" placeholder="Titel" style="width:160px"><button class="g" data-a="title">Titel opslaan</button></div>
+</div>
+
 <details><summary>Admin login</summary>
-<p>Plak een GitHub fine-grained token met <b>Contents: Read and write</b> voor deze repo. Het blijft alleen in deze browser. Alleen mensen met schrijfrechten op de repo kunnen scores wijzigen.</p>
-<input id="tok" type="password" placeholder="github_pat_..."><button onclick="saveTok()">Inloggen</button> <button class="g" onclick="logout()">Uitloggen</button></details>
-<details open><summary>Laatste wijzigingen</summary><div id="log"></div></details>
+<p class="sub">Plak een GitHub fine-grained token met <b>Contents: Read and write</b> voor repo gentooling-dot/zuipbeker. Blijft enkel in deze browser. Zonder schrijfrechten op de repo kan niemand punten geven.</p>
+<input class="w" id="tok" type="password" placeholder="github_pat_..."><div class="inl"><button data-a="login">Inloggen</button><button class="g" data-a="logout">Uitloggen</button></div></details>
+
 <script>
-const REPO="gentooling-dot/zuipbeker",FILE="scores.json",API="https://api.github.com/repos/"+REPO+"/contents/"+FILE;
-let data={players:[],log:[]},sha=null;
+const REPO="gentooling-dot/zuipbeker",FILE="scores.json";
+const API="https://api.github.com/repos/"+REPO+"/contents/"+FILE;
+const RAW="https://raw.githubusercontent.com/"+REPO+"/main/"+FILE;
+const DEF_CATS=[{id:"bier",name:"Bier",emoji:"\uD83C\uDF7A",pts:1},{id:"shot",name:"Shot",emoji:"\uD83E\uDD43",pts:2},{id:"ad",name:"Ad fundum",emoji:"\uD83D\uDD25",pts:3},{id:"straf",name:"Straf",emoji:"\uD83D\uDE08",pts:-2}];
+let data={title:"Zuipbeker",players:[],events:[],cats:DEF_CATS},sha=null,prev={},busy=false,expanded=null;
 const $=id=>document.getElementById(id);
 const tok=()=>localStorage.getItem("zb_tok")||"";
-function say(t){$("msg").textContent=t}
-function b64(s){return btoa(unescape(encodeURIComponent(s)))}
-function unb64(s){return decodeURIComponent(escape(atob(s.replace(/\n/g,""))))}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9);
+const say=t=>$("msg").textContent=t;
+const b64=s=>btoa(unescape(encodeURIComponent(s)));
+const unb64=s=>decodeURIComponent(escape(atob(s.replace(/\n/g,""))));
+function norm(j){j=j||{};return{title:j.title||"Zuipbeker",players:j.players||[],events:j.events||[],cats:(j.cats&&j.cats.length)?j.cats:DEF_CATS}}
 async function load(){
   try{
-    const h={Accept:"application/vnd.github+json"};if(tok())h.Authorization="Bearer "+tok();
-    const r=await fetch(API+"?t="+Date.now(),{headers:h});
-    if(!r.ok)throw new Error(r.status);
-    const j=await r.json();sha=j.sha;data=JSON.parse(unb64(j.content));
-  }catch(e){say("Scores laden mislukt ("+e.message+")")}
+    let j;
+    if(tok()){const r=await fetch(API+"?t="+Date.now(),{headers:{Accept:"application/vnd.github+json",Authorization:"Bearer "+tok()}});
+      if(!r.ok)throw new Error(r.status);const o=await r.json();sha=o.sha;j=JSON.parse(unb64(o.content))}
+    else{const r=await fetch(RAW+"?t="+Date.now(),{cache:"no-store"});if(!r.ok)throw new Error(r.status);j=await r.json()}
+    data=norm(j);$("dot").className="dot";$("status").textContent="live \u2022 "+new Date().toLocaleTimeString("nl-BE",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+  }catch(e){$("dot").className="dot off";$("status").textContent="offline ("+e.message+")"}
   render();
 }
+function scores(){const s={};data.players.forEach(p=>s[p.id]=0);data.events.forEach(e=>{if(e.pid in s)s[e.pid]+=e.pts});return s}
 function render(){
   document.body.classList.toggle("adm",!!tok());
-  const ps=[...data.players].sort((a,b)=>b.score-a.score);
-  $("board").innerHTML=ps.map((p,i)=>`<div class="row"><span class="pos">${i+1}</span><span class="name">${esc(p.name)}</span>
-  <button class="admin m" onclick="chg('${esc(p.name)}',-1)">-1</button><span class="pts">${p.score}</span><button class="admin" onclick="chg('${esc(p.name)}',1)">+1</button></div>`).join("")||"<p style='text-align:center'>Nog geen deelnemers.</p>";
-  $("log").innerHTML=(data.log||[]).slice(-15).reverse().map(l=>esc(l)).join("<br>");
+  $("title").textContent=data.title;document.title=data.title;
+  $("who").textContent=tok()?"admin":"";
+  const s=scores(),ps=[...data.players].sort((a,b)=>s[b.id]-s[a.id]||a.name.localeCompare(b.name));
+  const max=Math.max(1,...ps.map(p=>s[p.id]));
+  const med=["\uD83E\uDD47","\uD83E\uDD48","\uD83E\uDD49"];
+  $("board").innerHTML=ps.map((p,i)=>{
+    const ev=data.events.filter(e=>e.pid===p.id);
+    const by={};ev.forEach(e=>by[e.cat]=(by[e.cat]||0)+1);
+    const brk=Object.keys(by).map(c=>{const k=data.cats.find(x=>x.id===c);return (k?k.emoji:"")+" "+by[c]+"\u00D7 "+(k?k.name:c)}).join(" \u2022 ");
+    const btns=data.cats.map(c=>`<button class="${c.pts<0?'m':''}" data-a="pt" data-p="${p.id}" data-c="${c.id}">${esc(c.emoji)} ${esc(c.name)} ${c.pts>0?'+':''}${c.pts}</button>`).join("");
+    const adm=expanded===p.id?`<div class="admin"><div class="btns">${btns}</div><div class="inl" style="margin-top:6px"><input type="number" id="cu" placeholder="punten" style="width:90px"><input id="cun" placeholder="reden" style="width:140px"><button data-a="custom" data-p="${p.id}">Geef</button><button class="g" data-a="delp" data-p="${p.id}">Verwijder speler</button></div></div>`:"";
+    return `<div class="row ${prev[p.id]!==undefined&&prev[p.id]!==s[p.id]?'flash':''}" data-open="${p.id}"><div class="bar" style="width:${Math.max(0,s[p.id])/max*100}%"></div>
+      <div class="line"><span class="pos">${med[i]&&s[p.id]>0?med[i]:i+1}</span><span class="name">${esc(p.name)}${p.team?` <span class="team">${esc(p.team)}</span>`:""}</span><span class="pts">${s[p.id]}</span></div>
+      <div class="sub">${brk||"nog niets"}</div>${adm}</div>`}).join("")||"<p class='sub' style='text-align:center'>Nog geen deelnemers.</p>";
+  prev=s;
+  const tm={};data.players.forEach(p=>{if(p.team)tm[p.team]=(tm[p.team]||0)+s[p.id]});
+  const tk=Object.keys(tm).sort((a,b)=>tm[b]-tm[a]);
+  $("teamsec").style.display=tk.length?"":"none";
+  $("teams").innerHTML=tk.map((t,i)=>`<div class="row"><div class="name">${med[i]||""} ${esc(t)}</div><div class="pts" style="text-align:center">${tm[t]}</div></div>`).join("");
+  $("tl").innerHTML=[...new Set(data.players.map(p=>p.team).filter(Boolean))].map(t=>`<option value="${esc(t)}">`).join("");
+  $("feed").innerHTML=[...data.events].reverse().slice(0,40).map(e=>{
+    const p=data.players.find(x=>x.id===e.pid),k=data.cats.find(x=>x.id===e.cat);
+    const t=new Date(e.t).toLocaleTimeString("nl-BE",{hour:"2-digit",minute:"2-digit"});
+    return `<div><span class="t">${t}</span><span>${k?esc(k.emoji):""} <b>${p?esc(p.name):"?"}</b> ${esc(e.note||(k?k.name:e.cat))}</span><span class="p ${e.pts<0?'neg':''}">${e.pts>0?'+':''}${e.pts}</span><button class="admin m" data-a="dele" data-e="${e.id}">x</button></div>`}).join("")||"<p class='sub'>Nog geen acties.</p>";
+  $("catlist").innerHTML=data.cats.map(c=>`<button class="g" data-a="delc" data-c="${c.id}" title="verwijderen">${esc(c.emoji)} ${esc(c.name)} ${c.pts>0?'+':''}${c.pts} \u2715</button>`).join("");
 }
-function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-async function save(entry){
-  say("Opslaan...");
-  data.log=(data.log||[]).concat(new Date().toLocaleString("nl-BE")+" - "+entry).slice(-100);
-  const body={message:entry,content:b64(JSON.stringify(data,null,1)),sha};
-  const r=await fetch(API,{method:"PUT",headers:{Authorization:"Bearer "+tok(),Accept:"application/vnd.github+json"},body:JSON.stringify(body)});
-  if(!r.ok){say(r.status==401||r.status==403||r.status==404?"Geen schrijfrechten (token fout?)":"Opslaan mislukt ("+r.status+")");await load();return}
-  sha=(await r.json()).content.sha;say("Opgeslagen");render();
+async function commit(msg,mut,retry=true){
+  if(busy)return;busy=true;say("Opslaan...");
+  try{
+    mut(data);
+    const r=await fetch(API,{method:"PUT",headers:{Authorization:"Bearer "+tok(),Accept:"application/vnd.github+json"},body:JSON.stringify({message:msg,content:b64(JSON.stringify(data,null,1)),sha})});
+    if(r.status===409||r.status===422){busy=false;await load();if(retry)return commit(msg,mut,false);say("Conflict, probeer opnieuw");return}
+    if(!r.ok){say(r.status===401||r.status===403||r.status===404?"Geen schrijfrechten (token fout?)":"Opslaan mislukt ("+r.status+")");busy=false;await load();return}
+    sha=(await r.json()).content.sha;say("Opgeslagen \u2713");
+  }catch(e){say("Fout: "+e.message);await load()}
+  busy=false;render();
 }
-function chg(n,d){const p=data.players.find(x=>x.name===n);if(!p)return;p.score+=d;save(n+" "+(d>0?"+":"")+d)}
-function addPlayer(){const n=$("newname").value.trim();if(!n||data.players.some(p=>p.name===n))return;data.players.push({name:n,score:0});$("newname").value="";save(n+" toegevoegd")}
-function saveTok(){localStorage.setItem("zb_tok",$("tok").value.trim());$("tok").value="";load()}
-function logout(){localStorage.removeItem("zb_tok");render()}
-load();setInterval(()=>{if(!tok())load()},30000);
+const addEv=(pid,cat,pts,note)=>d=>d.events.push({id:uid(),t:Date.now(),pid,cat,pts,note:note||""});
+document.addEventListener("click",ev=>{
+  const b=ev.target.closest("[data-a]");
+  if(!b){const r=ev.target.closest("[data-open]");if(r&&tok()&&!ev.target.closest("input,button")){expanded=expanded===r.dataset.open?null:r.dataset.open;render()}return}
+  const a=b.dataset.a,p=b.dataset.p,pl=data.players.find(x=>x.id===p);
+  if(a==="login"){localStorage.setItem("zb_tok",$("tok").value.trim());$("tok").value="";load()}
+  else if(a==="logout"){localStorage.removeItem("zb_tok");expanded=null;render()}
+  else if(a==="pt"){const c=data.cats.find(x=>x.id===b.dataset.c);commit(pl.name+" "+c.name+" "+c.pts,addEv(p,c.id,c.pts))}
+  else if(a==="custom"){const v=parseInt($("cu").value);if(!v)return;const n=$("cun").value.trim()||"bonus";commit(pl.name+" "+n+" "+v,addEv(p,"custom",v,n))}
+  else if(a==="addp"){const n=$("newname").value.trim();if(!n||data.players.some(x=>x.name===n))return;const t=$("newteam").value.trim();$("newname").value="";commit(n+" toegevoegd",d=>d.players.push({id:uid(),name:n,team:t}))}
+  else if(a==="delp"){if(confirm(pl.name+" verwijderen?"))commit(pl.name+" verwijderd",d=>{d.players=d.players.filter(x=>x.id!==p);d.events=d.events.filter(x=>x.pid!==p)})}
+  else if(a==="addc"){const n=$("cn").value.trim(),pt=parseInt($("cp").value);if(!n||!pt)return;const em=$("cn").nextElementSibling.value.trim()||"\u2B50";$("cn").value="";commit("actie "+n,d=>d.cats.push({id:uid(),name:n,emoji:em,pts:pt}))}
+  else if(a==="delc"){const c=data.cats.find(x=>x.id===b.dataset.c);if(confirm("Actie "+c.name+" verwijderen? Bestaande punten blijven.")&&data.cats.length>1)commit("actie weg "+c.name,d=>{d.cats=d.cats.filter(x=>x.id!==c.id)})}
+  else if(a==="dele"){commit("actie verwijderd",d=>{d.events=d.events.filter(x=>x.id!==b.dataset.e)})}
+  else if(a==="undo"){if(data.events.length)commit("laatste ongedaan",d=>{d.events.pop()})}
+  else if(a==="title"){const t=$("ttl").value.trim();if(t)commit("titel",d=>{d.title=t})}
+  else if(a==="reset"){if(confirm("Alle punten wissen en nieuw spel starten? (Spelers blijven; oude stand blijft in de git-historie)"))commit("nieuw spel",d=>{d.events=[]})}
+});
+load();setInterval(()=>{if(!busy)load()},15000);
 </script></body></html>
